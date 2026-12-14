@@ -1,0 +1,27 @@
+# data and generated artefacts
+data/
+results/
+runs/
+checkpoints/
+*.zip
+*.safetensors
+*.bin
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# Local report, planning notes and generated analyses
+/report/
+/EXECUTION_PLAN.md
+/error_analysis/*
+!/error_analysis/analyze.py
+!/error_analysis/distance_sensitivity.py
+*.egg-info/
+*.pt
+*.pth
+.env
+.env.*
+build/
+dist/

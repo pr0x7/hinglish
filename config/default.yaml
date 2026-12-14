@@ -1,0 +1,66 @@
+# Single source of truth for paths, splits, model, conditions and training.
+# Every value can be overridden on the CLI (see `python -m experiment --help`).
+
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  files:
+    train: MaSaC_train_erc.json
+    val: MaSaC_val_erc.json
+    test: MaSaC_test_erc.json
+  # Label field differs between the official files: emotions for train/val, labels for test.
+  label_fields:
+    train: emotions
+    val: emotions
+    test: labels
+  # SHA-256 of the inspected release (LCS2-IIITD/EDiReF-SemEval2024, Data/Task A).
+  # Mismatches are reported by `prepare`; pass --strict-hashes to make them fatal.
+  expected_sha256:
+    train: 706389108fb623d38be766ffa8f2bec9717c4c0e2e7d25424a2a7b1b43ff830d
+    val: 0a72eb6f85ca8444d59ceb6f9c4bcde7e9048a75baeda43ae10c37d8d84d8d3a
+    test: d175388bf47088afb6f7625e57b35cc9dabe12219b5ec14a525f220895cbab41
+
+labels: [anger, contempt, disgust, fear, joy, neutral, sadness, surprise]
+
+model:
+  checkpoint: l3cube-pune/hing-bert
+  revision: 62cf31a13d65ae3b846456cede60c7d965e5fdd4
+  max_tokens_per_text: 96   # budget per text, before special tokens, identical in all runs
+  max_length: 292           # 3 x 96 + 4 special tokens (Both); unused slots are padded
+
+conditions: [current, same, other, both]
+
+training:
+  seeds: [13, 42, 87]
+  learning_rate: 2.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  batch_size: 16            # micro-batch on the device
+  grad_accum: 1             # batch_size * grad_accum = 16 everywhere
+  effective_batch_size: 16  # expected micro-batch size times accumulation
+  eval_batch_size: 32
+  epochs: 5
+  patience: 0               # 0 = always run all epochs; N = stop after N epochs without val gain
+  log_every: 50             # optimizer steps
+  max_grad_norm: 1.0
+  device: auto              # auto -> cuda, then mps, then cpu (each probe is a real kernel)
+  output_dir: results/runs
+  save_optimizer: true      # ~1.7 GB per run with AdamW state; disable to save disk
+  keep_last: false          # discard resume checkpoint only after publishing completed results
+  smoke_dialogues: 3        # pilot: whole dialogues per split
+  smoke_batches: 4          # pilot: optimisation steps
+
+evaluation:
+  bootstrap_resamples: 2000
+  bootstrap_seed: 2024
+  cluster_by: dialogue      # dialogue | episode
+
+prepare:
+  min_turns_per_record: 1
+
+adjustment:
+  checkpoints: {current: 87, same: 42, other: 87}
+  tau_grid: [0, 0.25, 0.5, 0.75, 1.0]
+  models_dir: results/models
+  output_dir: results/logit_adjustment
+  device: auto
